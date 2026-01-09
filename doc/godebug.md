@@ -167,6 +167,13 @@ parsing will fail early. The default value is `urlmaxqueryparams=10000`.
 Setting `urlmaxqueryparams=0` disables the limit. To avoid denial of service attacks,
 this setting and default was backported to Go 1.25.4 and Go 1.24.10.
 
+### Go 1.25
+
+Go 1.25.8 added a new `htmlmetacontenturlescape` setting that controls whether
+html/template will escape URLs in the `url=` portion of the content attribute of
+HTML meta tags. The default `htmlmetacontentescape=1` will cause URLs to be
+escaped. Setting `htmlmetacontentescape=0` disables this behavior.
+
 ### Go 1.23
 
 Go 1.23 changed the channels created by package time to be unbuffered
