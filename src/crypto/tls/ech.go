@@ -22,6 +22,9 @@ type echExtension struct {
 	Data []byte
 }
 
+// innerECHExt is the ECH extension type that marks an inner ClientHello.
+const innerECHExt = 1
+
 type echConfig struct {
 	raw []byte
 
