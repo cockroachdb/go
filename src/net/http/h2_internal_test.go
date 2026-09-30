@@ -13,6 +13,8 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -48,15 +50,28 @@ type http2TestPeer struct {
 	frames chan *http2TestFrame
 	hbuf   bytes.Buffer
 	henc   *hpack.Encoder
+
+	// readMu is held while reads from nc are paused.
+	// Lock it to stop reading frames, leaving the peer under test blocked
+	// writing to the pipe.
+	readMu sync.Mutex
+}
+
+type http2TestPeerReader struct{ p *http2TestPeer }
+
+func (r http2TestPeerReader) Read(b []byte) (int, error) {
+	r.p.readMu.Lock()
+	r.p.readMu.Unlock()
+	return r.p.nc.Read(b)
 }
 
 func newHTTP2TestPeer(t *testing.T, nc net.Conn, readPreface bool) *http2TestPeer {
 	p := &http2TestPeer{
 		t:      t,
 		nc:     nc,
-		fr:     http2NewFramer(nc, nc),
 		frames: make(chan *http2TestFrame, 1000),
 	}
+	p.fr = http2NewFramer(nc, http2TestPeerReader{p})
 	p.fr.ReadMetaHeaders = hpack.NewDecoder(http2initialHeaderTableSize, nil)
 	p.henc = hpack.NewEncoder(&p.hbuf)
 	t.Cleanup(func() { nc.Close() })
@@ -295,5 +310,367 @@ func TestTransportHTTP2ResponseConnHeaders(t *testing.T) {
 				t.Errorf("Header = %q, want %q", res.Header, tt.wantHeader)
 			}
 		})
+	}
+}
+
+// newHTTP2ServerTester starts an http2Server serving h on a connection whose
+// client is the returned http2TestPeer, after both have exchanged SETTINGS.
+func newHTTP2ServerTester(t *testing.T, s *http2Server, h Handler) *http2TestPeer {
+	if s == nil {
+		s = &http2Server{}
+	}
+	cli, srv := net.Pipe()
+	t.Cleanup(func() { srv.Close() })
+	p := newHTTP2TestPeer(t, cli, false)
+	go s.ServeConn(srv, &http2ServeConnOpts{Handler: h})
+	if _, err := io.WriteString(cli, http2ClientPreface); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.fr.WriteSettings(); err != nil {
+		t.Fatal(err)
+	}
+	p.wantFrame(http2FrameSettings, 0)
+	if err := p.fr.WriteSettingsAck(); err != nil {
+		t.Fatal(err)
+	}
+	p.sync()
+	return p
+}
+
+// writeRequestHeaders opens a stream with a POST request.
+func (p *http2TestPeer) writeRequestHeaders(streamID uint32, endStream bool) {
+	p.t.Helper()
+	err := p.fr.WriteHeaders(http2HeadersFrameParam{
+		StreamID:      streamID,
+		EndStream:     endStream,
+		EndHeaders:    true,
+		BlockFragment: p.encodeHeaders(":method", "POST", ":scheme", "https", ":path", "/", ":authority", "example.tld"),
+	})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// connWindowUpdates returns the sum of the connection-level WINDOW_UPDATE
+// increments in frames.
+func http2ConnWindowUpdates(frames []*http2TestFrame) (sum int) {
+	for _, f := range frames {
+		if f.Type == http2FrameWindowUpdate && f.StreamID == 0 {
+			sum += int(f.increment)
+		}
+	}
+	return sum
+}
+
+// TestMetaFrameHTTP2TrailerDeclaration checks that the fields declared in a
+// Trailer header count against the max header list size, since each of them
+// becomes an entry in Request.Trailer.
+func TestMetaFrameHTTP2TrailerDeclaration(t *testing.T) {
+	// A Trailer declaration of 20 fields: ~250 bytes on the wire, but ~900
+	// bytes by our accounting since we add 32 bytes for each entry in
+	// Request.Trailer.
+	var names []string
+	for i := range 20 {
+		names = append(names, "x-trailer-"+strconv.Itoa(i))
+	}
+	decl := strings.Join(names, ",")
+
+	for _, tt := range []struct {
+		maxHeaderListSize uint32
+		wantTruncated     bool
+	}{
+		{1024, false},
+		{512, true},
+	} {
+		var buf bytes.Buffer
+		var hbuf bytes.Buffer
+		henc := hpack.NewEncoder(&hbuf)
+		for _, kv := range [][2]string{{":method", "GET"}, {":path", "/"}, {"trailer", decl}} {
+			henc.WriteField(hpack.HeaderField{Name: kv[0], Value: kv[1]})
+		}
+		fr := http2NewFramer(&buf, &buf)
+		fr.WriteHeaders(http2HeadersFrameParam{
+			StreamID:      1,
+			EndHeaders:    true,
+			BlockFragment: hbuf.Bytes(),
+		})
+		fr.ReadMetaHeaders = hpack.NewDecoder(http2initialHeaderTableSize, nil)
+		fr.MaxHeaderListSize = tt.maxHeaderListSize
+		f, err := fr.ReadFrame()
+		if err != nil {
+			t.Fatalf("maxHeaderListSize=%v: ReadFrame: %v", tt.maxHeaderListSize, err)
+		}
+		mh := f.(*http2MetaHeadersFrame)
+		if mh.Truncated != tt.wantTruncated {
+			t.Errorf("maxHeaderListSize=%v: Truncated = %v, want %v", tt.maxHeaderListSize, mh.Truncated, tt.wantTruncated)
+		}
+		if got := mh.Fields[len(mh.Fields)-1].Name == "trailer"; got == tt.wantTruncated {
+			t.Errorf("maxHeaderListSize=%v: got fields %v", tt.maxHeaderListSize, mh.Fields)
+		}
+	}
+}
+
+// TestServerHTTP2ResetStreamUnreadBody checks that the server returns
+// connection-level flow control for request body data buffered on a reset
+// stream exactly once.
+func TestServerHTTP2ResetStreamUnreadBody(t *testing.T) {
+	const size = http2inflowMinRefresh
+
+	t.Run("read_after_reset", func(t *testing.T) {
+		readc := make(chan struct{})
+		readDone := make(chan struct{})
+		exitc := make(chan struct{})
+		p := newHTTP2ServerTester(t, nil, HandlerFunc(func(w ResponseWriter, r *Request) {
+			<-readc
+			io.ReadAll(r.Body)
+			close(readDone)
+			<-exitc
+		}))
+		p.writeRequestHeaders(1, false)
+		p.fr.WriteData(1, false, make([]byte, size))
+		p.fr.WriteRSTStream(1, http2ErrCodeCancel)
+		got := http2ConnWindowUpdates(p.sync())
+
+		// The handler reads the body after the stream has been reset.
+		close(readc)
+		<-readDone
+		got += http2ConnWindowUpdates(p.sync())
+
+		// The handler exits; no second refund.
+		close(exitc)
+		time.Sleep(50 * time.Millisecond)
+		got += http2ConnWindowUpdates(p.sync())
+		if got != size {
+			t.Errorf("connection-level WINDOW_UPDATEs total %v, want %v", got, size)
+		}
+	})
+
+	t.Run("exit_without_reading", func(t *testing.T) {
+		exitc := make(chan struct{})
+		p := newHTTP2ServerTester(t, nil, HandlerFunc(func(w ResponseWriter, r *Request) {
+			<-exitc
+		}))
+		p.writeRequestHeaders(1, false)
+		p.fr.WriteData(1, false, make([]byte, size))
+		p.fr.WriteRSTStream(1, http2ErrCodeCancel)
+		got := http2ConnWindowUpdates(p.sync())
+
+		// The handler exits without reading the body.
+		// Flow control is returned, once.
+		close(exitc)
+		if got == 0 {
+			got = int(p.wantFrame(http2FrameWindowUpdate, 0).increment)
+		}
+		time.Sleep(50 * time.Millisecond)
+		got += http2ConnWindowUpdates(p.sync())
+		if got != size {
+			t.Errorf("connection-level WINDOW_UPDATEs total %v, want %v", got, size)
+		}
+	})
+
+	t.Run("read_after_handler_exit", func(t *testing.T) {
+		reqc := make(chan *Request, 1)
+		p := newHTTP2ServerTester(t, nil, HandlerFunc(func(w ResponseWriter, r *Request) {
+			<-r.Context().Done()
+			reqc <- r
+		}))
+		p.writeRequestHeaders(1, false)
+		p.fr.WriteData(1, false, make([]byte, size))
+		p.sync()
+		p.fr.WriteRSTStream(1, http2ErrCodeCancel)
+		req := <-reqc
+		got := int(p.wantFrame(http2FrameWindowUpdate, 0).increment)
+
+		// Reading the body after the handler exits must not cause a
+		// double refund.
+		io.ReadAll(req.Body)
+		time.Sleep(50 * time.Millisecond)
+		got += http2ConnWindowUpdates(p.sync())
+		if got != size {
+			t.Errorf("connection-level WINDOW_UPDATEs total %v, want %v", got, size)
+		}
+	})
+
+	t.Run("unstarted_handler", func(t *testing.T) {
+		exitc := make(chan struct{})
+		p := newHTTP2ServerTester(t, &http2Server{MaxConcurrentStreams: 1}, HandlerFunc(func(w ResponseWriter, r *Request) {
+			<-exitc
+		}))
+		// Stream 1 uses the single handler slot.
+		p.writeRequestHeaders(1, true)
+		// Reset stream 1 so the client can open another stream without
+		// exceeding the concurrent stream limit.
+		p.fr.WriteRSTStream(1, http2ErrCodeCancel)
+		// Stream 3 is queued in unstartedHandlers because the handler for
+		// stream 1 is still executing.
+		p.writeRequestHeaders(3, false)
+		p.fr.WriteData(3, false, make([]byte, size))
+		p.fr.WriteRSTStream(3, http2ErrCodeCancel)
+		got := http2ConnWindowUpdates(p.sync())
+
+		// Stream 1's handler exits. Stream 3 is removed from
+		// unstartedHandlers and its flow control is returned.
+		close(exitc)
+		if got == 0 {
+			got = int(p.wantFrame(http2FrameWindowUpdate, 0).increment)
+		}
+		time.Sleep(50 * time.Millisecond)
+		got += http2ConnWindowUpdates(p.sync())
+		if got != size {
+			t.Errorf("connection-level WINDOW_UPDATEs total %v, want %v", got, size)
+		}
+	})
+}
+
+// TestServerHTTP2SettingsFlowControlUpdate checks that an increase of
+// SETTINGS_INITIAL_WINDOW_SIZE which pushes a stream's window beyond the
+// maximum is detected, at the latest when the server next writes to the
+// stream.
+func TestServerHTTP2SettingsFlowControlUpdate(t *testing.T) {
+	const maxWindowSize = 1<<31 - 1 // RFC 9113, 6.9.1
+	const windowIncrease = 1000
+	for _, tt := range []struct {
+		name       string
+		initial    uint32
+		wantGoAway bool
+	}{
+		{"within_limit", maxWindowSize - windowIncrease, false},
+		{"beyond_limit", maxWindowSize - windowIncrease + 1, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			writec := make(chan struct{})
+			p := newHTTP2ServerTester(t, nil, HandlerFunc(func(w ResponseWriter, r *Request) {
+				w.(Flusher).Flush()
+				<-writec
+				w.Write([]byte("hello"))
+			}))
+			p.writeRequestHeaders(1, true)
+			p.wantFrame(http2FrameHeaders, 1)
+			p.fr.WriteWindowUpdate(1, windowIncrease)
+			p.fr.WriteSettings(http2Setting{ID: http2SettingInitialWindowSize, Val: tt.initial})
+
+			// Make sure the server has processed the SETTINGS before the
+			// handler writes. The server may report the error right away,
+			// in which case it ignores the PING.
+			p.fr.WritePing(false, [8]byte{'s', 'y', 'n', 'c'})
+			var goAway *http2TestFrame
+			for goAway == nil {
+				f := p.readFrame()
+				if f == nil {
+					t.Fatal("connection closed")
+				}
+				if f.Type == http2FramePing && f.Flags.Has(http2FlagPingAck) {
+					break
+				}
+				if f.Type == http2FrameGoAway {
+					goAway = f
+				}
+			}
+			close(writec)
+			if tt.wantGoAway {
+				if goAway == nil {
+					goAway = p.wantFrame(http2FrameGoAway, 0)
+				}
+				if goAway.errCode != http2ErrCodeFlowControl {
+					t.Errorf("GOAWAY code = %v, want %v", goAway.errCode, http2ErrCodeFlowControl)
+				}
+				return
+			}
+			if goAway != nil {
+				t.Fatalf("unexpected GOAWAY, code %v", goAway.errCode)
+			}
+			if f := p.wantFrame(http2FrameData, 1); string(f.data) != "hello" {
+				t.Errorf("DATA = %q, want %q", f.data, "hello")
+			}
+			for _, f := range p.sync() {
+				if f.Type == http2FrameGoAway {
+					t.Errorf("unexpected GOAWAY, code %v", f.errCode)
+				}
+			}
+		})
+	}
+}
+
+// TestTransportHTTP2SettingsFlowControlUpdate is the client counterpart of
+// TestServerHTTP2SettingsFlowControlUpdate.
+func TestTransportHTTP2SettingsFlowControlUpdate(t *testing.T) {
+	const maxWindowSize = 1<<31 - 1 // RFC 9113, 6.9.1
+	const windowIncrease = 1000
+	for _, tt := range []struct {
+		name       string
+		initial    uint32
+		wantGoAway bool
+	}{
+		{"within_limit", maxWindowSize - windowIncrease, false},
+		{"beyond_limit", maxWindowSize - windowIncrease + 1, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p, cc := newHTTP2ClientTester(t)
+			pr, pw := io.Pipe()
+			defer pw.Close()
+			req, _ := NewRequest("POST", "https://dummy.tld/", pr)
+			http2StartRoundTrip(cc, req)
+			p.wantFrame(http2FrameHeaders, 1)
+			p.fr.WriteWindowUpdate(1, windowIncrease)
+			p.fr.WriteSettings(http2Setting{ID: http2SettingInitialWindowSize, Val: tt.initial})
+			p.sync()
+
+			go func() {
+				pw.Write([]byte("a"))
+				pw.Close()
+			}()
+			if tt.wantGoAway {
+				if f := p.wantFrame(http2FrameGoAway, 0); f.errCode != http2ErrCodeFlowControl {
+					t.Errorf("GOAWAY code = %v, want %v", f.errCode, http2ErrCodeFlowControl)
+				}
+				return
+			}
+			if f := p.wantFrame(http2FrameData, 1); string(f.data) != "a" {
+				t.Errorf("DATA = %q, want %q", f.data, "a")
+			}
+			for _, f := range p.sync() {
+				if f.Type == http2FrameGoAway {
+					t.Errorf("unexpected GOAWAY, code %v", f.errCode)
+				}
+			}
+		})
+	}
+}
+
+// TestServerHTTP2HeaderTableSizeDuringWrite checks that a
+// SETTINGS_HEADER_TABLE_SIZE change from the client is not applied to the
+// server's HPACK encoder while a frame write, which may be using the encoder
+// on another goroutine, is in progress. Without the fix, the race detector
+// reports the concurrent use.
+func TestServerHTTP2HeaderTableSizeDuringWrite(t *testing.T) {
+	large := strings.Repeat("a", 2*http2bufWriterPoolBufferSize)
+	p := newHTTP2ServerTester(t, nil, HandlerFunc(func(w ResponseWriter, r *Request) {
+		// Large enough for the server to block writing the response
+		// HEADERS to the connection while reads are paused.
+		w.Header().Set("X-Large", large)
+	}))
+
+	// Leave the response HEADERS write for stream 1 in progress while the
+	// client changes SETTINGS_HEADER_TABLE_SIZE twice.
+	p.readMu.Lock()
+	p.writeRequestHeaders(1, true)
+	time.Sleep(50 * time.Millisecond)
+	p.fr.WriteSettings(http2Setting{ID: http2SettingHeaderTableSize, Val: 0})
+	p.fr.WriteSettings(http2Setting{ID: http2SettingHeaderTableSize, Val: 2048})
+	time.Sleep(50 * time.Millisecond)
+	p.readMu.Unlock()
+
+	for _, streamID := range []uint32{1, 3} {
+		if streamID != 1 {
+			p.writeRequestHeaders(streamID, true)
+		}
+		f := p.wantFrame(http2FrameHeaders, streamID)
+		got := make(map[string]string)
+		for _, hf := range f.fields {
+			got[hf.Name] = hf.Value
+		}
+		if got[":status"] != "200" || got["x-large"] != large {
+			t.Errorf("stream %v: got response headers %v", streamID, f.fields)
+		}
 	}
 }
