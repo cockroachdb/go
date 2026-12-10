@@ -1,0 +1,108 @@
+# Go security fixes that cockroachdb/go cockroach-go1.25.13 carries on top of
+# go1.25.13, and the Go 1.25 CVEs that don't apply to it.
+# release-eng/vex turns this into OpenVEX for CockroachDB releases built with
+# it (see github.com/cockroachlabs/release-eng/tree/main/vex). Whoever ports a
+# fix adds its entry here in the same change; `vex check` verifies the list.
+go: "1.25.13"
+fixes:
+  # e4a456b2547 [release-branch.go1.26] crypto/x509: distrust a handful of intermediates
+  - cve: CVE-2026-111943
+    go_id: GO-2026-6809
+    status: fixed
+    commits: [e4a456b2547]
+  # 0c74944bf31 [release-branch.go1.26] os: correct Root junction handling on Windows (avoid mkdir escape)
+  - cve: CVE-2026-56857
+    go_id: GO-2026-6604
+    status: fixed
+    commits: [0c74944bf31]
+  # f7daeee6aa4 [release-branch.go1.26] net/http, net/http/httputil: avoid post-CONNECT pool corruption
+  - cve: CVE-2026-56866
+    go_id: GO-2026-6605
+    status: fixed
+    commits: [f7daeee6aa4]
+  # ea3e9f05c85 [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78659
+    go_id: GO-2026-6603
+    status: fixed
+    commits: [ea3e9f05c85]
+  # ac94aae809a [release-branch.go1.26] net/http: vendor in CL 836505
+  - cve: CVE-2026-78660
+    go_id: GO-2026-6610
+    status: fixed
+    commits: [ac94aae809a]
+  # ea3e9f05c85 [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78663
+    go_id: GO-2026-6612
+    status: fixed
+    commits: [ea3e9f05c85]
+  # 44d477e94b5 [release-branch.go1.26] net/http: limit the size of range headers parsed in ServeContent
+  - cve: CVE-2026-78667
+    go_id: GO-2026-6609
+    status: fixed
+    commits: [44d477e94b5]
+  # ea3e9f05c85 [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78669
+    go_id: GO-2026-6611
+    status: fixed
+    commits: [ea3e9f05c85]
+  # 4a50628a555 [release-branch.go1.26] net/http: avoid server reuse of connection after CONNECT
+  - cve: CVE-2026-94439
+    go_id: GO-2026-6613
+    status: fixed
+    commits: [4a50628a555]
+  # 2d0974942d9 [release-branch.go1.26] net/textproto: enforce MIME memory limit on first line
+  - cve: CVE-2026-94440
+    go_id: GO-2026-6608
+    status: fixed
+    commits: [2d0974942d9]
+  # 79796e2caeb [release-branch.go1.26] html/template: reset JS context for template expressions
+  - cve: CVE-2026-94448
+    go_id: GO-2026-6599
+    status: fixed
+    commits: [79796e2caeb]
+  # 8a44c868ab1 [release-branch.go1.26] html/template: recognize `yield` as regexp preceder keyword
+  - cve: CVE-2026-97030
+    go_id: GO-2026-6600
+    status: fixed
+    commits: [8a44c868ab1]
+  # 6a8ad28781d [release-branch.go1.26] crypto/tls: validate ECH outer extension references
+  - cve: CVE-2026-97031
+    go_id: GO-2026-6607
+    status: fixed
+    commits: [6a8ad28781d]
+  # ea3e9f05c85 [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-97032
+    go_id: GO-2026-6617
+    status: fixed
+    commits: [ea3e9f05c85]
+  # 6f68897eb89 [release-branch.go1.26] all: update x/net
+  - cve: CVE-2026-97044
+    status: fixed
+    commits: [6f68897eb89]
+  # 6f68897eb89 [release-branch.go1.26] all: update x/net
+  - cve: CVE-2026-97047
+    status: fixed
+    commits: [6f68897eb89]
+  # 67917f433c7 [release-branch.go1.26] all: avoid excessive allocations in MIME media type decoding
+  - cve: CVE-2026-97048
+    status: fixed
+    commits: [67917f433c7]
+  # 668cfe777d2 [release-branch.go1.26] mime/multipart: don't pin a large content-disposition header
+  - cve: CVE-2026-97049
+    status: fixed
+    commits: [668cfe777d2]
+  # 4dda0472034 [release-branch.go1.26] net/http: avoid using HTTP/2 for proxy connections
+  - cve: CVE-2026-97053
+    status: fixed
+    commits: [4dda0472034]
+  # 6e0b418d2d2 [release-branch.go1.26] net/http: prevent HTTP/1 server crash due to MaxBytesReader header race
+  - cve: CVE-2026-97054
+    go_id: GO-2026-6859
+    status: fixed
+    commits: [6e0b418d2d2]
+
+  # Not ported: nothing to fix in what CockroachDB ships.
+  - cve: CVE-2026-97050
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Only encoding/json/v2 is affected. Go 1.25 builds it only with GOEXPERIMENT=jsonv2, which CockroachDB does not set.
