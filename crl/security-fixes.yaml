@@ -1,0 +1,339 @@
+# Go security fixes that cockroachdb/go cockroach-go1.23.12-release-25.x carries
+# on top of go1.23.12, and the Go 1.23 CVEs that don't apply to it.
+# release-eng/vex turns this into OpenVEX for CockroachDB releases built with
+# it (see github.com/cockroachlabs/release-eng/tree/main/vex). Whoever ports a
+# fix adds its entry here in the same change; `vex check` verifies the list.
+go: "1.23.12"
+fixes:
+  # 854023ce66d [release-branch.go1.24] net/url: enforce stricter parsing of bracketed IPv6 hostnames
+  - cve: CVE-2025-47912
+    go_id: GO-2025-4010
+    status: fixed
+    commits: [854023ce66d]
+  # b9bd2e11a77 [release-branch.go1.24] archive/tar: set a limit on the size of GNU sparse file 1.0 regions
+  - cve: CVE-2025-58183
+    go_id: GO-2025-4014
+    status: fixed
+    commits: [b9bd2e11a77]
+  # bf6f39f564e [release-branch.go1.24] encoding/asn1: prevent memory exhaustion when parsing using internal/saferio
+  - cve: CVE-2025-58185
+    go_id: GO-2025-4011
+    status: fixed
+    commits: [bf6f39f564e]
+  # 7422bfb8c84 [release-branch.go1.24] net/http: add httpcookiemaxnum GODEBUG option to limit number of cookies parsed
+  - cve: CVE-2025-58186
+    go_id: GO-2025-4012
+    status: fixed
+    commits: [7422bfb8c84]
+  # 70682f35265 [release-branch.go1.24] crypto/x509: improve domain name verification
+  # 961e9c3dd4c [release-branch.go1.25] crypto/x509: rework fix for CVE-2025-58187
+  # 053d7cd6f6c crypto/x509: remove unused imports from parser_test.go
+  - cve: CVE-2025-58187
+    go_id: GO-2025-4007
+    status: fixed
+    commits: [70682f35265, 961e9c3dd4c, 053d7cd6f6c]
+  # 50c70e4cf85 [release-branch.go1.24] crypto/x509: mitigate DoS vector when intermediate certificate contains DSA public key
+  - cve: CVE-2025-58188
+    go_id: GO-2025-4013
+    status: fixed
+    commits: [50c70e4cf85]
+  # ec8695426b3 [release-branch.go1.24] crypto/tls: quote protocols in ALPN error message
+  - cve: CVE-2025-58189
+    go_id: GO-2025-4008
+    status: fixed
+    commits: [ec8695426b3]
+  # e4d2ee9a7e6 [release-branch.go1.24] encoding/pem: make Decode complexity linear
+  - cve: CVE-2025-61723
+    go_id: GO-2025-4009
+    status: fixed
+    commits: [e4d2ee9a7e6]
+  # bd9a6e06d62 [release-branch.go1.24] net/textproto: avoid quadratic complexity in Reader.ReadResponse
+  - cve: CVE-2025-61724
+    go_id: GO-2025-4015
+    status: fixed
+    commits: [bd9a6e06d62]
+  # 58da30b3475 [release-branch.go1.24] net/mail: avoid quadratic behavior in mail address parsing
+  # 72c8e512928 [release-branch.go1.25] net/mail: fix quadratic complexity in consumeComment
+  - cve: CVE-2025-61725
+    go_id: GO-2025-4006
+    status: fixed
+    commits: [58da30b3475, 72c8e512928]
+  # 1f0a28ce456 [release-branch.go1.24] net/url: add urlmaxqueryparams GODEBUG to limit the number of query parameters
+  - cve: CVE-2025-61726
+    go_id: GO-2026-4341
+    status: fixed
+    commits: [1f0a28ce456]
+  # b967c932d60 [release-branch.go1.24] crypto/x509: excluded subdomain constraints preclude wildcard SANs
+  - cve: CVE-2025-61727
+    go_id: GO-2025-4175
+    status: fixed
+    commits: [b967c932d60]
+  # 1b0310b506c [release-branch.go1.24] archive/zip: reduce CPU usage in index construction
+  - cve: CVE-2025-61728
+    go_id: GO-2026-4342
+    status: fixed
+    commits: [1b0310b506c]
+  # 88182c682bb [release-branch.go1.24] crypto/x509: prevent HostnameError.Error() from consuming excessive resource
+  # b8faacf42b0 crypto/x509: move the repeat-SAN test helper to its own file
+  - cve: CVE-2025-61729
+    go_id: GO-2025-4155
+    status: fixed
+    commits: [88182c682bb, b8faacf42b0]
+  # 099a3d8cb0d [release-branch.go1.24] crypto/tls: reject trailing messages after client/server hello
+  - cve: CVE-2025-61730
+    go_id: GO-2026-4340
+    status: fixed
+    commits: [099a3d8cb0d]
+  # b7c3e6df994 [release-branch.go1.24] crypto/tls: add verifiedChains expiration checking during resumption
+  # 3bac7a2a6e7 [release-branch.go1.24] crypto/tls: check verifiedChains roots when resuming sessions
+  # 061d7a47e7e [release-branch.go1.24] crypto/tls: document resumption behavior across Configs
+  - cve: CVE-2025-68121
+    go_id: GO-2026-4337
+    status: fixed
+    commits: [b7c3e6df994, 3bac7a2a6e7, 061d7a47e7e]
+  # e9e024e974c [release-branch.go1.26] crypto/x509: distrust a handful of intermediates
+  - cve: CVE-2026-111943
+    go_id: GO-2026-6809
+    status: fixed
+    commits: [e9e024e974c]
+  # b3f7a2e6298 [release-branch.go1.25] net/url: reject IPv6 literal not at start of host
+  - cve: CVE-2026-25679
+    go_id: GO-2026-4601
+    status: fixed
+    commits: [b3f7a2e6298]
+  # 9772c3ca566 [release-branch.go1.25] html/template: properly escape URLs in meta content attributes
+  - cve: CVE-2026-27142
+    go_id: GO-2026-4603
+    status: fixed
+    commits: [9772c3ca566]
+  # a1fbea20e7a [release-branch.go1.25] crypto/x509: split candidate hostname only once
+  - cve: CVE-2026-27145
+    go_id: GO-2026-5037
+    status: fixed
+    commits: [a1fbea20e7a]
+  # 2faae85d4e9 [release-branch.go1.25] crypto/x509: fix signature checking limit
+  - cve: CVE-2026-32280
+    go_id: GO-2026-4947
+    status: fixed
+    commits: [2faae85d4e9]
+  # a673d0e79e3 [release-branch.go1.25] crypto/tls: prevent deadlock when client sends multiple key update messages
+  - cve: CVE-2026-32283
+    go_id: GO-2026-4870
+    status: fixed
+    commits: [a673d0e79e3]
+  # 3c413d13583 [release-branch.go1.25] archive/tar: limit the number of old GNU sparse format entries
+  - cve: CVE-2026-32288
+    go_id: GO-2026-4869
+    status: fixed
+    commits: [3c413d13583]
+  # d3ec430670f [release-branch.go1.25] html/template: properly track JS template literal brace depth across contexts
+  - cve: CVE-2026-32289
+    go_id: GO-2026-4865
+    status: fixed
+    commits: [d3ec430670f]
+  # 1ac948d6313 [release-branch.go1.25] net: avoid double-free of cgo pointer when handling large DNS response
+  - cve: CVE-2026-33811
+    go_id: GO-2026-4981
+    status: fixed
+    commits: [1ac948d6313]
+  # 3668ba6bc0b [release-branch.go1.25] all: update x/net to a9171bc8
+  - cve: CVE-2026-33814
+    go_id: GO-2026-4918
+    status: fixed
+    commits: [3668ba6bc0b]
+  # 27f5aee081f [release-branch.go1.25] encoding/asn1: enforce maximum recursion depth
+  - cve: CVE-2026-33818
+    go_id: GO-2026-5972
+    status: fixed
+    commits: [27f5aee081f]
+  # 72c8e512928 [release-branch.go1.25] net/mail: fix quadratic complexity in consumeComment
+  - cve: CVE-2026-39820
+    go_id: GO-2026-4986
+    status: fixed
+    commits: [72c8e512928]
+  # 720e191fc0c [release-branch.go1.25] all: update x/net
+  - cve: CVE-2026-39821
+    go_id: GO-2026-5026
+    status: fixed
+    commits: [720e191fc0c]
+  # b57016e8471 [release-branch.go1.25] html/template: fix escaping of URLs in meta content attributes
+  - cve: CVE-2026-39823
+    go_id: GO-2026-4982
+    status: fixed
+    commits: [b57016e8471]
+  # a631a19a26a [release-branch.go1.25] net/http/httputil: reencode queries with many parameters in proxy
+  - cve: CVE-2026-39825
+    go_id: GO-2026-4976
+    status: fixed
+    commits: [a631a19a26a]
+  # 8d02895a9a3 [release-branch.go1.25] html/template: fix escaper bypass by treating empty script type as JavaScript
+  - cve: CVE-2026-39826
+    go_id: GO-2026-4980
+    status: fixed
+    commits: [8d02895a9a3]
+  # a141d3561db [release-branch.go1.25] all: avoid unsafe StringToUTF16Ptr on Windows
+  - cve: CVE-2026-39836
+    go_id: GO-2026-4971
+    status: fixed
+    commits: [a141d3561db]
+  # 8b1ba95e575 [release-branch.go1.25] net/mail: fix quadratic consumePhrase behavior
+  - cve: CVE-2026-42499
+    go_id: GO-2026-4977
+    status: fixed
+    commits: [8b1ba95e575]
+  # 01ceaa4d645 [release-branch.go1.25] mime: avoid quadratic complexity in WordDecoder.DecodeHeader
+  - cve: CVE-2026-42504
+    go_id: GO-2026-5038
+    status: fixed
+    commits: [01ceaa4d645]
+  # b9c34e881a0 [release-branch.go1.25] crypto/tls: omit PSK in ECH outer client hello
+  - cve: CVE-2026-42505
+    go_id: GO-2026-5856
+    status: fixed
+    commits: [b9c34e881a0]
+  # be7d6a1bd72 [release-branch.go1.25] net/textproto: escape arbitrary input when including them in errors
+  - cve: CVE-2026-42507
+    go_id: GO-2026-5039
+    status: fixed
+    commits: [be7d6a1bd72]
+  # 5aa3863a5ce [release-branch.go1.25] html/template: fix JavaScript regexp tracking
+  - cve: CVE-2026-56858
+    go_id: GO-2026-6091
+    status: fixed
+    commits: [5aa3863a5ce]
+  # 6c637585949 [release-branch.go1.25] encoding/xml: fix depth processing in (*Decoder).unmarshal
+  - cve: CVE-2026-56859
+    go_id: GO-2026-6088
+    status: fixed
+    commits: [6c637585949]
+  # 3f87d5c05d6 [release-branch.go1.25] net/url: avoid quadratic complexity in resolvePath
+  - cve: CVE-2026-56860
+    go_id: GO-2026-6218
+    status: fixed
+    commits: [3f87d5c05d6]
+  # 6034572d150 [release-branch.go1.25] crypto/tls: do not count handshake messages as state-advancing post-handshake
+  - cve: CVE-2026-56862
+    go_id: GO-2026-6090
+    status: fixed
+    commits: [6034572d150]
+  # e77a90b2e6d [release-branch.go1.26] net/http, net/http/httputil: avoid post-CONNECT pool corruption
+  - cve: CVE-2026-56866
+    go_id: GO-2026-6605
+    status: fixed
+    commits: [e77a90b2e6d]
+  # 329ddc9d22c [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78659
+    go_id: GO-2026-6603
+    status: fixed
+    commits: [329ddc9d22c]
+  # a0775cb3396 [release-branch.go1.26] net/http: vendor in CL 836505
+  - cve: CVE-2026-78660
+    go_id: GO-2026-6610
+    status: fixed
+    commits: [a0775cb3396]
+  # 329ddc9d22c [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78663
+    go_id: GO-2026-6612
+    status: fixed
+    commits: [329ddc9d22c]
+  # 6b7dd469716 [release-branch.go1.26] net/http: limit the size of range headers parsed in ServeContent
+  - cve: CVE-2026-78667
+    go_id: GO-2026-6609
+    status: fixed
+    commits: [6b7dd469716]
+  # 329ddc9d22c [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-78669
+    go_id: GO-2026-6611
+    status: fixed
+    commits: [329ddc9d22c]
+  # ebfc765ff0c [release-branch.go1.26] net/http: avoid server reuse of connection after CONNECT
+  - cve: CVE-2026-94439
+    go_id: GO-2026-6613
+    status: fixed
+    commits: [ebfc765ff0c]
+  # 71842952d01 [release-branch.go1.26] net/textproto: enforce MIME memory limit on first line
+  - cve: CVE-2026-94440
+    go_id: GO-2026-6608
+    status: fixed
+    commits: [71842952d01]
+  # b7c1494beda [release-branch.go1.26] html/template: reset JS context for template expressions
+  - cve: CVE-2026-94448
+    go_id: GO-2026-6599
+    status: fixed
+    commits: [b7c1494beda]
+  # 581fe69f7f2 [release-branch.go1.26] html/template: recognize `yield` as regexp preceder keyword
+  - cve: CVE-2026-97030
+    go_id: GO-2026-6600
+    status: fixed
+    commits: [581fe69f7f2]
+  # 329ddc9d22c [release-branch.go1.26] net/http: bundled HTTP/2 vuln fixes
+  - cve: CVE-2026-97032
+    go_id: GO-2026-6617
+    status: fixed
+    commits: [329ddc9d22c]
+  # 40bd19ad348 [release-branch.go1.26] all: update x/net
+  - cve: CVE-2026-97044
+    status: fixed
+    commits: [40bd19ad348]
+  # 40bd19ad348 [release-branch.go1.26] all: update x/net
+  - cve: CVE-2026-97047
+    status: fixed
+    commits: [40bd19ad348]
+  # 92bdad53341 [release-branch.go1.26] all: avoid excessive allocations in MIME media type decoding
+  - cve: CVE-2026-97048
+    status: fixed
+    commits: [92bdad53341]
+  # 828ad91c042 [release-branch.go1.26] mime/multipart: don't pin a large content-disposition header
+  - cve: CVE-2026-97049
+    status: fixed
+    commits: [828ad91c042]
+  # 4bb62fc42de [release-branch.go1.26] net/http: avoid using HTTP/2 for proxy connections
+  - cve: CVE-2026-97053
+    status: fixed
+    commits: [4bb62fc42de]
+  # 1723a46726c [release-branch.go1.26] net/http: prevent HTTP/1 server crash due to MaxBytesReader header race
+  - cve: CVE-2026-97054
+    go_id: GO-2026-6859
+    status: fixed
+    commits: [1723a46726c]
+
+  # Not ported: the affected code does not exist in Go 1.23.
+  - cve: CVE-2026-27139
+    go_id: GO-2026-4602
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: os.Root was added in Go 1.24; Go 1.23 does not have it.
+  - cve: CVE-2026-32282
+    go_id: GO-2026-4864
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Only os.Root.Chmod uses the affected Fchmodat in internal/syscall/unix, and Go 1.23 has neither.
+  - cve: CVE-2026-32281
+    go_id: GO-2026-4946
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: The affected certificate policy validation in crypto/x509 was added in Go 1.24.
+  - cve: CVE-2026-39822
+    go_id: GO-2026-4970
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: os.Root was added in Go 1.24; Go 1.23 does not have it.
+  - cve: CVE-2026-56853
+    go_id: GO-2026-6089
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Unencrypted HTTP/2 server support in net/http was added in Go 1.24.
+  - cve: CVE-2026-56857
+    go_id: GO-2026-6604
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: os.Root was added in Go 1.24; Go 1.23 does not have it.
+  - cve: CVE-2026-97031
+    go_id: GO-2026-6607
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Server-side Encrypted Client Hello in crypto/tls was added in Go 1.24; Go 1.23 implements only the client side.
+  - cve: CVE-2026-97050
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Only encoding/json/v2 is affected, and Go 1.23 does not have it.
