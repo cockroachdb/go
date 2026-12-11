@@ -273,22 +273,27 @@ fixes:
     commits: [329ddc9d22c]
   # 40bd19ad348 [release-branch.go1.26] all: update x/net
   - cve: CVE-2026-97044
+    go_id: GO-2026-7051
     status: fixed
     commits: [40bd19ad348]
   # 40bd19ad348 [release-branch.go1.26] all: update x/net
   - cve: CVE-2026-97047
+    go_id: GO-2026-7052
     status: fixed
     commits: [40bd19ad348]
   # 92bdad53341 [release-branch.go1.26] all: avoid excessive allocations in MIME media type decoding
   - cve: CVE-2026-97048
+    go_id: GO-2026-7037
     status: fixed
     commits: [92bdad53341]
   # 828ad91c042 [release-branch.go1.26] mime/multipart: don't pin a large content-disposition header
   - cve: CVE-2026-97049
+    go_id: GO-2026-7039
     status: fixed
     commits: [828ad91c042]
   # 4bb62fc42de [release-branch.go1.26] net/http: avoid using HTTP/2 for proxy connections
   - cve: CVE-2026-97053
+    go_id: GO-2026-7049
     status: fixed
     commits: [4bb62fc42de]
   # 1723a46726c [release-branch.go1.26] net/http: prevent HTTP/1 server crash due to MaxBytesReader header race
@@ -334,6 +339,7 @@ fixes:
     justification: vulnerable_code_not_present
     impact: Server-side Encrypted Client Hello in crypto/tls was added in Go 1.24; Go 1.23 implements only the client side.
   - cve: CVE-2026-97050
+    go_id: GO-2026-7038
     status: not_affected
     justification: vulnerable_code_not_present
     impact: Only encoding/json/v2 is affected, and Go 1.23 does not have it.
