@@ -77,22 +77,27 @@ fixes:
     commits: [ea3e9f05c85]
   # 6f68897eb89 [release-branch.go1.26] all: update x/net
   - cve: CVE-2026-97044
+    go_id: GO-2026-7051
     status: fixed
     commits: [6f68897eb89]
   # 6f68897eb89 [release-branch.go1.26] all: update x/net
   - cve: CVE-2026-97047
+    go_id: GO-2026-7052
     status: fixed
     commits: [6f68897eb89]
   # 67917f433c7 [release-branch.go1.26] all: avoid excessive allocations in MIME media type decoding
   - cve: CVE-2026-97048
+    go_id: GO-2026-7037
     status: fixed
     commits: [67917f433c7]
   # 668cfe777d2 [release-branch.go1.26] mime/multipart: don't pin a large content-disposition header
   - cve: CVE-2026-97049
+    go_id: GO-2026-7039
     status: fixed
     commits: [668cfe777d2]
   # 4dda0472034 [release-branch.go1.26] net/http: avoid using HTTP/2 for proxy connections
   - cve: CVE-2026-97053
+    go_id: GO-2026-7049
     status: fixed
     commits: [4dda0472034]
   # 6e0b418d2d2 [release-branch.go1.26] net/http: prevent HTTP/1 server crash due to MaxBytesReader header race
@@ -103,6 +108,7 @@ fixes:
 
   # Not ported: nothing to fix in what CockroachDB ships.
   - cve: CVE-2026-97050
+    go_id: GO-2026-7038
     status: not_affected
     justification: vulnerable_code_not_present
     impact: Only encoding/json/v2 is affected. Go 1.25 builds it only with GOEXPERIMENT=jsonv2, which CockroachDB does not set.
