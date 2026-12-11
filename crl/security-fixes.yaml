@@ -82,11 +82,6 @@ fixes:
     go_id: GO-2025-4015
     status: fixed
     commits: [b5e9176931d]
-  # ab268dfccbf [release-branch.go1.25] net/mail: fix quadratic complexity in consumeComment
-  - cve: CVE-2025-61725
-    go_id: GO-2025-4006
-    status: fixed
-    commits: [ab268dfccbf]
   # f14f6635164 [release-branch.go1.24] net/url: add urlmaxqueryparams GODEBUG to limit the number of query parameters
   - cve: CVE-2025-61726
     go_id: GO-2026-4341
@@ -327,6 +322,11 @@ fixes:
     commits: [b4ebaf1c98c]
 
   # Not ported: the affected code does not exist in Go 1.22.
+  - cve: CVE-2025-61725
+    go_id: GO-2025-4006
+    status: not_affected
+    justification: vulnerable_code_not_present
+    impact: Domain-literal parsing in net/mail (addrParser.consumeDomainLiteral) was added in Go 1.23; Go 1.22 does not have it.
   - cve: CVE-2025-22873
     go_id: GO-2026-4403
     status: not_affected
